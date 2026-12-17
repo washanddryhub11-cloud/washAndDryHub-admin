@@ -1,0 +1,31 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Print overrides for invoices & receipts */
+@media print {
+  /* Hide everything else */
+  body * {
+    visibility: hidden;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  /* Show only the print-area container */
+  #print-area, #print-area * {
+    visibility: visible;
+  }
+  /* Position it perfectly at the top-left */
+  #print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  /* Hide browser header and footer dates/URLs if possible */
+  @page {
+    size: auto;
+    margin: 10mm;
+  }
+}
