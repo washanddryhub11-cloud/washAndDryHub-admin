@@ -55,6 +55,7 @@ export default function App() {
     mode: 'create',
     data: null
   });
+  const [customerFormError, setCustomerFormError] = useState<string | null>(null);
   const [rateModal, setRateModal] = useState<{ open: boolean; mode: 'create' | 'edit'; data: RateCardItem | null }>({
     open: false,
     mode: 'create',
@@ -80,6 +81,10 @@ export default function App() {
   useEffect(() => {
     fetchAllData();
   }, []);
+
+  useEffect(() => {
+    setCustomerFormError(null);
+  }, [customerModal.open]);
 
   const handleDashboardFilterChange = async (year: string, month: string) => {
     setDashYear(year);
@@ -164,6 +169,19 @@ export default function App() {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     const payload = Object.fromEntries(fd.entries());
+
+    if (customerModal.mode === 'create') {
+      const normalize = (p: unknown) => String(p ?? '').replace(/\D/g, '');
+      const newPhone = normalize(payload.Phone);
+      const existing = customers.find((c) => normalize(c.Phone) === newPhone);
+      if (newPhone && existing) {
+        setCustomerFormError(
+          `Customer already exists with contact number ${existing.Phone}: ${existing.Name}.`
+        );
+        return;
+      }
+    }
+    setCustomerFormError(null);
 
     let result;
     if (customerModal.mode === 'create') {
@@ -655,8 +673,12 @@ export default function App() {
                 name="Phone"
                 defaultValue={customerModal.data?.Phone || ''}
                 required
+                onChange={() => setCustomerFormError(null)}
                 className="w-full border border-gray-200 rounded-lg p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
+              {customerFormError && (
+                <p className="mt-1 text-xs font-semibold text-red-600">{customerFormError}</p>
+              )}
             </div>
             <div>
               <label className="text-xs font-bold text-gray-500 uppercase block mb-1">Home Address</label>
