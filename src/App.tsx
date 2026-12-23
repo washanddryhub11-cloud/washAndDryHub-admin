@@ -8,6 +8,7 @@ import {
   Wallet,
   Calendar,
   RefreshCw,
+  LogOut,
   X
 } from 'lucide-react';
 
@@ -25,10 +26,13 @@ import RateCard from './pages/RateCard';
 import Expenses from './pages/Expenses';
 import Salaries from './pages/Salaries';
 
+import { AuthUser } from './auth';
+
 const API_BASE = 'http://localhost:5000/api';
 
-export default function App() {
-  const [activeTab, setActiveTab] = useState<string>('dashboard');
+export default function App({ user, onLogout }: { user: AuthUser; onLogout: () => void }) {
+  const isAdmin = user.role === 'admin';
+  const [activeTab, setActiveTab] = useState<string>(isAdmin ? 'dashboard' : 'orders');
   
   // App state datasets
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
@@ -104,32 +108,38 @@ export default function App() {
     setError(null);
     setFileLockError(null);
     try {
+      // Dashboard and salaries are admin-only; guests never request them
       const [dashRes, ordersRes, custRes, rateRes, expRes, salRes] = await Promise.all([
-        fetch(`${API_BASE}/dashboard?year=${dashYear}&month=${dashMonth}`),
+        isAdmin ? fetch(`${API_BASE}/dashboard?year=${dashYear}&month=${dashMonth}`) : null,
         fetch(`${API_BASE}/orders`),
         fetch(`${API_BASE}/customers`),
         fetch(`${API_BASE}/rate-card`),
         fetch(`${API_BASE}/expenses`),
-        fetch(`${API_BASE}/salaries`)
+        isAdmin ? fetch(`${API_BASE}/salaries`) : null
       ]);
 
-      if (!dashRes.ok || !ordersRes.ok || !custRes.ok || !rateRes.ok || !expRes.ok || !salRes.ok) {
+      if (
+        (dashRes && !dashRes.ok) ||
+        !ordersRes.ok ||
+        !custRes.ok ||
+        !rateRes.ok ||
+        !expRes.ok ||
+        (salRes && !salRes.ok)
+      ) {
         throw new Error('Some API endpoints failed to load. Please verify server status.');
       }
 
-      const dash = await dashRes.json();
       const ords = await ordersRes.json();
       const custs = await custRes.json();
       const rates = await rateRes.json();
       const exps = await expRes.json();
-      const sals = await salRes.json();
 
-      setDashboardData(dash);
+      if (dashRes) setDashboardData(await dashRes.json());
+      if (salRes) setSalaries(await salRes.json());
       setOrders(ords);
       setCustomers(custs);
       setRateCard(rates);
       setExpenses(exps);
-      setSalaries(sals);
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Could not connect to localhost server API. Please ensure the backend server is running.');
@@ -423,12 +433,19 @@ export default function App() {
             <RefreshCw className={`h-5 w-5 text-gray-600 ${loading ? 'animate-spin' : ''}`} />
           </button>
           <div className="text-right">
-            <span className="block text-sm font-bold text-gray-800">Administrator</span>
+            <span className="block text-sm font-bold text-gray-800">{isAdmin ? 'Administrator' : 'Guest'}</span>
             <span className="block text-xs text-green-600 font-bold flex items-center justify-end gap-1">
               <span className="h-2 w-2 bg-green-500 rounded-full inline-block animate-pulse"></span>
               Local Server Active
             </span>
           </div>
+          <button
+            onClick={onLogout}
+            title="Sign out"
+            className="p-2 bg-gray-100 rounded-lg hover:bg-gray-200 border border-gray-200 transition"
+          >
+            <LogOut className="h-5 w-5 text-gray-600" />
+          </button>
         </div>
       </header>
 
@@ -437,20 +454,22 @@ export default function App() {
         <aside className="w-64 bg-white border-r border-gray-200 py-6 px-4 flex flex-col gap-1.5 shrink-0 print:hidden">
           <p className="text-xs font-bold text-gray-400 uppercase px-3 mb-2 tracking-wider">Management</p>
 
-          <button
-            onClick={() => {
-              setActiveTab('dashboard');
-              setSearchTerm('');
-            }}
-            className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-bold transition ${
-              activeTab === 'dashboard'
-                ? 'bg-blue-50 text-blue-700 shadow-sm'
-                : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-            }`}
-          >
-            <LayoutDashboard className="h-4 w-4" />
-            <span>Dashboard</span>
-          </button>
+          {isAdmin && (
+            <button
+              onClick={() => {
+                setActiveTab('dashboard');
+                setSearchTerm('');
+              }}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-bold transition ${
+                activeTab === 'dashboard'
+                  ? 'bg-blue-50 text-blue-700 shadow-sm'
+                  : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+              }`}
+            >
+              <LayoutDashboard className="h-4 w-4" />
+              <span>Dashboard</span>
+            </button>
+          )}
 
           <button
             onClick={() => {
@@ -525,20 +544,22 @@ export default function App() {
             <span>Shop Expenses</span>
           </button>
 
-          <button
-            onClick={() => {
-              setActiveTab('salaries');
-              setSearchTerm('');
-            }}
-            className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-bold transition ${
-              activeTab === 'salaries'
-                ? 'bg-blue-50 text-blue-700 shadow-sm'
-                : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-            }`}
-          >
-            <Wallet className="h-4 w-4" />
-            <span>Staff Salaries</span>
-          </button>
+          {isAdmin && (
+            <button
+              onClick={() => {
+                setActiveTab('salaries');
+                setSearchTerm('');
+              }}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-bold transition ${
+                activeTab === 'salaries'
+                  ? 'bg-blue-50 text-blue-700 shadow-sm'
+                  : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+              }`}
+            >
+              <Wallet className="h-4 w-4" />
+              <span>Staff Salaries</span>
+            </button>
+          )}
 
           <div className="mt-auto border-t border-gray-100 pt-6 px-3">
             <div className="bg-blue-50 rounded-lg p-3 text-xs text-blue-800 border border-blue-100">
@@ -563,7 +584,7 @@ export default function App() {
             </div>
           )}
 
-          {activeTab === 'dashboard' && (
+          {isAdmin && activeTab === 'dashboard' && (
             <Dashboard
               dashboardData={dashboardData}
               setActiveTab={setActiveTab}
@@ -624,7 +645,7 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'salaries' && (
+          {isAdmin && activeTab === 'salaries' && (
             <Salaries
               salaries={salaries}
               setSalaryModal={setSalaryModal}
