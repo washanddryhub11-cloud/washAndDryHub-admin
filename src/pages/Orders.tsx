@@ -75,6 +75,7 @@ export default function Orders({
   const [orderPaymentStatus, setOrderPaymentStatus] = useState<string>('Unpaid');
   const [orderDeliveryDate, setOrderDeliveryDate] = useState<string>('');
   const [orderStatus, setOrderStatus] = useState<string>('Received');
+  const [orderDateFilter, setOrderDateFilter] = useState<string>('');
   const [discountPercent, setDiscountPercent] = useState<number>(0);
   const [advanceAmount, setAdvanceAmount] = useState<number>(0);
 
@@ -300,6 +301,15 @@ export default function Orders({
     window.print();
   };
 
+  const filteredOrders = orders.filter((order) => {
+    const matchSearch =
+      order.Order_ID.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (order.customer && order.customer.Name.toLowerCase().includes(searchTerm.toLowerCase()));
+    const matchStatus = statusFilter === 'All' || order.Status === statusFilter;
+    const matchDate = !orderDateFilter || order.Delivery_Date?.slice(0, 10) === orderDateFilter;
+    return matchSearch && matchStatus && matchDate;
+  });
+
   return (
     <div className="flex flex-col gap-6 print:hidden animate-fade-in">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -338,21 +348,36 @@ export default function Orders({
           />
         </div>
 
-        <div className="flex items-center gap-2 w-full md:w-auto">
-          <Filter className="h-4 w-4 text-gray-400 shrink-0" />
-          <span className="text-xs font-bold text-gray-500 shrink-0">Filter Status:</span>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="border border-gray-200 rounded-lg py-1.5 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white grow md:grow-0"
-          >
-            <option value="All">All Statuses</option>
-            <option value="Received">Received</option>
-            <option value="Processing">Processing</option>
-            <option value="Ready">Ready</option>
-            <option value="Delivered">Delivered</option>
-            <option value="Cancelled">Cancelled</option>
-          </select>
+        <div className="flex flex-wrap items-center justify-end gap-3 w-full md:w-auto">
+          <label className="flex items-center gap-2 text-xs font-bold text-gray-500 shrink-0">
+            Order Date:
+            <input
+              type="date"
+              aria-label="Filter by order date"
+              value={orderDateFilter}
+              onChange={(e) => setOrderDateFilter(e.target.value)}
+              className="border border-gray-200 rounded-lg py-1.5 px-3 text-sm font-normal text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+            />
+          </label>
+          <div className="flex items-center gap-2">
+            <Filter className="h-4 w-4 text-gray-400 shrink-0" />
+            <span className="text-xs font-bold text-gray-500 shrink-0">Filter Status:</span>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="border border-gray-200 rounded-lg py-1.5 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+            >
+              <option value="All">All Statuses</option>
+              <option value="Received">Received</option>
+              <option value="Processing">Processing</option>
+              <option value="Ready">Ready</option>
+              <option value="Delivered">Delivered</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+          </div>
+          <span className="text-xs font-bold text-gray-600 whitespace-nowrap">
+            {filteredOrders.length} {filteredOrders.length === 1 ? 'order' : 'orders'}
+          </span>
         </div>
       </div>
 
@@ -374,14 +399,7 @@ export default function Orders({
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {orders
-                  .filter((o) => {
-                    const matchSearch =
-                      o.Order_ID.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                      (o.customer && o.customer.Name.toLowerCase().includes(searchTerm.toLowerCase()));
-                    const matchFilter = statusFilter === 'All' || o.Status === statusFilter;
-                    return matchSearch && matchFilter;
-                  })
+                {filteredOrders
                   .reverse()
                   .map((order) => (
                     <tr
