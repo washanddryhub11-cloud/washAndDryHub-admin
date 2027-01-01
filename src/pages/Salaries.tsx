@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Plus, Edit2, Trash2 } from 'lucide-react';
 import { Salary } from '../types';
+import Pagination from '../components/Pagination';
 
 interface SalariesProps {
   salaries: Salary[];
@@ -15,6 +16,12 @@ export default function Salaries({
   handleDeleteSalary,
   currency
 }: SalariesProps) {
+  const PAGE_SIZE = 10;
+  const [page, setPage] = useState<number>(1);
+  const totalPages = Math.max(1, Math.ceil(salaries.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedSalaries = salaries.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
   return (
     <div className="flex flex-col gap-6 print:hidden animate-fade-in">
       <div className="flex items-center justify-between">
@@ -48,7 +55,7 @@ export default function Salaries({
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 text-gray-700">
-              {salaries.map((sal) => (
+              {pagedSalaries.map((sal) => (
                 <tr key={sal.Salary_ID} className="hover:bg-gray-50">
                   <td className="py-3.5 px-4 font-bold text-gray-400">{sal.Salary_ID}</td>
                   <td className="py-3.5 px-4 font-bold text-gray-800 text-sm">{sal.Month}</td>
@@ -84,6 +91,7 @@ export default function Salaries({
             </tbody>
           </table>
         </div>
+        <Pagination page={safePage} totalPages={totalPages} onPageChange={setPage} />
       </div>
     </div>
   );

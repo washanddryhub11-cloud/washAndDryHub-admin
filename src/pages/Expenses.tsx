@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Plus, TrendingDown, Edit2, Trash2 } from 'lucide-react';
 import { Expense } from '../types';
+import Pagination from '../components/Pagination';
 
 interface ExpensesProps {
   expenses: Expense[];
@@ -16,6 +17,12 @@ export default function Expenses({
   currency
 }: ExpensesProps) {
   const totalExpensesSum = expenses.reduce((sum, e) => sum + parseFloat(String(e.Amount || 0)), 0);
+
+  const PAGE_SIZE = 10;
+  const [page, setPage] = useState<number>(1);
+  const totalPages = Math.max(1, Math.ceil(expenses.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedExpenses = expenses.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   return (
     <div className="flex flex-col gap-6 print:hidden animate-fade-in">
@@ -69,7 +76,7 @@ export default function Expenses({
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 text-gray-700">
-              {expenses.map((exp) => (
+              {pagedExpenses.map((exp) => (
                 <tr key={exp.Expense_ID} className="hover:bg-gray-50">
                   <td className="py-3.5 px-4 font-bold text-gray-400">{exp.Expense_ID}</td>
                   <td className="py-3.5 px-4 font-semibold text-gray-600">{exp.Date}</td>
@@ -108,6 +115,7 @@ export default function Expenses({
             </tbody>
           </table>
         </div>
+        <Pagination page={safePage} totalPages={totalPages} onPageChange={setPage} />
       </div>
     </div>
   );

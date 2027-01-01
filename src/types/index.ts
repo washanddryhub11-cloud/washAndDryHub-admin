@@ -35,6 +35,7 @@ export interface Order {
   Payment_Mode: 'Cash' | 'Card' | 'UPI' | 'Online' | string;
   Payment_Status: 'Paid' | 'Unpaid' | string;
   Discount?: number;
+  Discount_Type?: 'percent' | 'amount';
   Advance?: number;
   items?: OrderItem[];
   customer?: Customer;
@@ -77,6 +78,10 @@ export interface DashboardData {
     totalOrders: number;
     pendingOrders: number;
     totalRevenue: number;
+    paidAmount: number;
+    unpaidAmount: number;
+    upiAmount: number;
+    cashAmount: number;
     totalExpenses: number;
     totalSalaries: number;
     netProfit: number;

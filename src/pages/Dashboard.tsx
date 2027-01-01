@@ -10,7 +10,11 @@ import {
   Receipt,
   Wallet,
   Calendar,
-  ClipboardList
+  ClipboardList,
+  CheckCircle2,
+  Clock,
+  Smartphone,
+  Banknote
 } from 'lucide-react';
 import { DashboardData } from '../types';
 import KpiCard from '../components/KpiCard';
@@ -141,6 +145,34 @@ export default function Dashboard({
               ? 'bg-indigo-50 text-indigo-600 border-indigo-100'
               : 'bg-red-50 text-red-600 border-red-100'
           }
+        />
+      </div>
+
+      {/* Payment split KPI cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <KpiCard
+          title="Paid Amount"
+          value={currency(dashboardData.kpis.paidAmount)}
+          icon={<CheckCircle2 className="h-6 w-6" />}
+          colorClass="bg-green-50 text-green-600 border-green-100"
+        />
+        <KpiCard
+          title="Unpaid Amount"
+          value={currency(dashboardData.kpis.unpaidAmount)}
+          icon={<Clock className="h-6 w-6" />}
+          colorClass="bg-red-50 text-red-600 border-red-100"
+        />
+        <KpiCard
+          title="UPI Amount"
+          value={currency(dashboardData.kpis.upiAmount)}
+          icon={<Smartphone className="h-6 w-6" />}
+          colorClass="bg-purple-50 text-purple-600 border-purple-100"
+        />
+        <KpiCard
+          title="Cash Amount"
+          value={currency(dashboardData.kpis.cashAmount)}
+          icon={<Banknote className="h-6 w-6" />}
+          colorClass="bg-yellow-50 text-yellow-600 border-yellow-100"
         />
       </div>
 

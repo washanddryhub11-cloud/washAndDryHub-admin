@@ -392,8 +392,9 @@ export default function App({ user, onLogout }: { user: AuthUser; onLogout: () =
   const getDiscountAmtForPrint = () => {
     if (!selectedOrder) return 0;
     const sub = getSubtotalForPrint();
-    const pct = selectedOrder.Discount || 0;
-    return (sub * pct) / 100;
+    const value = selectedOrder.Discount || 0;
+    if (selectedOrder.Discount_Type === 'amount') return Math.min(value, sub);
+    return (sub * value) / 100;
   };
 
   return (
@@ -1092,7 +1093,9 @@ export default function App({ user, onLogout }: { user: AuthUser; onLogout: () =
             </div>
             {selectedOrder.Discount && selectedOrder.Discount > 0 ? (
               <div className="flex justify-between text-xxs text-red-600">
-                <span>DISCOUNT ({selectedOrder.Discount}%):</span>
+                <span>
+                  DISCOUNT ({selectedOrder.Discount_Type === 'amount' ? 'FLAT' : `${selectedOrder.Discount}%`}):
+                </span>
                 <span>-{currency(getDiscountAmtForPrint())}</span>
               </div>
             ) : null}

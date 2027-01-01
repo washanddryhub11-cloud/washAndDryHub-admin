@@ -76,7 +76,9 @@ export default function Orders({
   const [orderDeliveryDate, setOrderDeliveryDate] = useState<string>('');
   const [orderStatus, setOrderStatus] = useState<string>('Received');
   const [orderDateFilter, setOrderDateFilter] = useState<string>('');
-  const [discountPercent, setDiscountPercent] = useState<number>(0);
+  const [createdDateFilter, setCreatedDateFilter] = useState<string>('');
+  const [discountValue, setDiscountValue] = useState<number>(0);
+  const [discountType, setDiscountType] = useState<'percent' | 'amount'>('percent');
   const [advanceAmount, setAdvanceAmount] = useState<number>(0);
 
   // Edit vs Create Modal State
@@ -93,7 +95,8 @@ export default function Orders({
     setOrderPaymentStatus('Unpaid');
     setOrderDeliveryDate('');
     setOrderStatus('Received');
-    setDiscountPercent(0);
+    setDiscountValue(0);
+    setDiscountType('percent');
     setAdvanceAmount(0);
     setOrderModalOpen(true);
   };
@@ -123,7 +126,8 @@ export default function Orders({
     setOrderPaymentStatus(order.Payment_Status || 'Unpaid');
     setOrderDeliveryDate(order.Delivery_Date || '');
     setOrderStatus(order.Status || 'Received');
-    setDiscountPercent(order.Discount || 0);
+    setDiscountValue(order.Discount || 0);
+    setDiscountType(order.Discount_Type === 'amount' ? 'amount' : 'percent');
     setAdvanceAmount(order.Advance || 0);
     setOrderModalOpen(true);
   };
@@ -213,7 +217,8 @@ export default function Orders({
 
   // Calculate Cart metrics
   const cartSubtotal = orderItemsInput.reduce((sum, item) => sum + item.Subtotal, 0);
-  const discountAmount = (cartSubtotal * discountPercent) / 100;
+  const discountAmount =
+    discountType === 'percent' ? (cartSubtotal * discountValue) / 100 : Math.min(discountValue, cartSubtotal);
   const cartTotal = cartSubtotal - discountAmount;
 
   // Save Quick Customer to Excel
@@ -257,13 +262,14 @@ export default function Orders({
     const API_BASE = 'http://localhost:5000/api';
     const payload = {
       Customer_ID: selectedCustomerId,
-      Order_Date: new Date().toISOString().split('T')[0],
+      ...(orderModalMode === 'create' && { Order_Date: new Date().toISOString().split('T')[0] }),
       Delivery_Date: orderDeliveryDate,
       Status: orderStatus,
       Total_Amount: cartTotal,
       Payment_Mode: orderPaymentStatus === 'Paid' ? orderPaymentMode : '',
       Payment_Status: orderPaymentStatus,
-      Discount: discountPercent,
+      Discount: discountValue,
+      Discount_Type: discountType,
       Advance: Math.min(advanceAmount, cartTotal),
       items: orderItemsInput
     };
@@ -289,7 +295,8 @@ export default function Orders({
       setSelectedCustomerId('');
       setOrderItemsInput([]);
       setOrderDeliveryDate('');
-      setDiscountPercent(0);
+      setDiscountValue(0);
+      setDiscountType('percent');
       setAdvanceAmount(0);
       setEditingOrderId('');
       setSelectedOrder(null); // Deselect or clear focus to refresh detail
@@ -301,14 +308,39 @@ export default function Orders({
     window.print();
   };
 
+  // Order_Date is stored as a UTC date (toISOString); Delivery_Date is a user-picked local date
+  const todayUtc = new Date().toISOString().split('T')[0];
+  const now = new Date();
+  const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
   const filteredOrders = orders.filter((order) => {
     const matchSearch =
       order.Order_ID.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (order.customer && order.customer.Name.toLowerCase().includes(searchTerm.toLowerCase()));
     const matchStatus = statusFilter === 'All' || order.Status === statusFilter;
     const matchDate = !orderDateFilter || order.Delivery_Date?.slice(0, 10) === orderDateFilter;
-    return matchSearch && matchStatus && matchDate;
+    const matchCreated = !createdDateFilter || order.Order_Date?.slice(0, 10) === createdDateFilter;
+    return matchSearch && matchStatus && matchDate && matchCreated;
   });
+
+  const addedTodayCount = orders.filter((o) => o.Order_Date?.slice(0, 10) === todayUtc).length;
+  const deliverTodayCount = orders.filter((o) => o.Delivery_Date?.slice(0, 10) === todayLocal).length;
+
+  const formatDMY = (d?: string) => {
+    if (!d) return 'N/A';
+    const [y, m, day] = d.slice(0, 10).split('-');
+    return y && m && day ? `${day}-${m}-${y}` : d;
+  };
+
+  const PAGE_SIZE = 10;
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, statusFilter, orderDateFilter, createdDateFilter]);
+  const newestFirst = [...filteredOrders].reverse();
+  const totalPages = Math.max(1, Math.ceil(newestFirst.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const pagedOrders = newestFirst.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   return (
     <div className="flex flex-col gap-6 print:hidden animate-fade-in">
@@ -350,10 +382,20 @@ export default function Orders({
 
         <div className="flex flex-wrap items-center justify-end gap-3 w-full md:w-auto">
           <label className="flex items-center gap-2 text-xs font-bold text-gray-500 shrink-0">
-            Order Date:
+            Order Placed Date:
             <input
               type="date"
-              aria-label="Filter by order date"
+              aria-label="Filter by order placed date"
+              value={createdDateFilter}
+              onChange={(e) => setCreatedDateFilter(e.target.value)}
+              className="border border-gray-200 rounded-lg py-1.5 px-3 text-sm font-normal text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+            />
+          </label>
+          <label className="flex items-center gap-2 text-xs font-bold text-gray-500 shrink-0">
+            Delivery Date:
+            <input
+              type="date"
+              aria-label="Filter by delivery date"
               value={orderDateFilter}
               onChange={(e) => setOrderDateFilter(e.target.value)}
               className="border border-gray-200 rounded-lg py-1.5 px-3 text-sm font-normal text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
@@ -378,13 +420,56 @@ export default function Orders({
           <span className="text-xs font-bold text-gray-600 whitespace-nowrap">
             {filteredOrders.length} {filteredOrders.length === 1 ? 'order' : 'orders'}
           </span>
+          <button
+            type="button"
+            onClick={() => {
+              setSearchTerm('');
+              setStatusFilter('All');
+              setOrderDateFilter('');
+              setCreatedDateFilter('');
+            }}
+            className="px-3 py-1.5 border border-gray-200 rounded-lg text-xs font-bold text-gray-700 bg-white hover:bg-gray-100 transition flex items-center gap-1 whitespace-nowrap"
+          >
+            <X className="h-3.5 w-3.5" /> Clear Filters
+          </button>
+        </div>
+      </div>
+
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="flex-1 bg-blue-50 border border-blue-100 text-blue-800 rounded-lg px-4 py-2.5 text-sm font-bold">
+          <button
+            type="button"
+            onClick={() => {
+              setCreatedDateFilter(todayUtc);
+              setOrderDateFilter('');
+            }}
+            title="Show orders added today"
+            className="underline hover:text-blue-950"
+          >
+            {addedTodayCount}
+          </button>{' '}
+          {addedTodayCount === 1 ? 'order was' : 'orders were'} added today.
+        </div>
+        <div className="flex-1 bg-amber-50 border border-amber-100 text-amber-800 rounded-lg px-4 py-2.5 text-sm font-bold">
+          <button
+            type="button"
+            onClick={() => {
+              setOrderDateFilter(todayLocal);
+              setCreatedDateFilter('');
+            }}
+            title="Show orders due for delivery today"
+            className="underline hover:text-amber-950"
+          >
+            {deliverTodayCount}
+          </button>{' '}
+          {deliverTodayCount === 1 ? 'order is' : 'orders are'} due for delivery today.
         </div>
       </div>
 
       {/* Orders grid layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem] gap-6 items-start">
         {/* LHS Table */}
-        <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden lg:col-span-2">
+        <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden min-w-0">
           <div className="overflow-x-auto">
             <table className="min-w-full text-left text-xs font-medium">
               <thead>
@@ -399,8 +484,7 @@ export default function Orders({
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {filteredOrders
-                  .reverse()
+                {pagedOrders
                   .map((order) => (
                     <tr
                       key={order.Order_ID}
@@ -411,7 +495,7 @@ export default function Orders({
                           : ''
                       }`}
                     >
-                      <td className="py-3 px-4 font-bold text-blue-600 text-sm">
+                      <td className="py-3 px-4 font-bold text-blue-600 text-sm whitespace-nowrap">
                         <span>{order.Order_ID}</span>
                         {order.Last_Updated && (
                           <span className="block text-[10px] text-indigo-600 font-bold mt-0.5" title={`Updated: ${order.Last_Updated}`}>
@@ -427,7 +511,7 @@ export default function Orders({
                           {order.customer?.Phone || ''}
                         </span>
                       </td>
-                      <td className="py-3 px-4 font-bold text-gray-600">{order.Delivery_Date || 'N/A'}</td>
+                      <td className="py-3 px-4 font-bold text-gray-600 whitespace-nowrap">{formatDMY(order.Delivery_Date)}</td>
                       <td className="py-3 px-4 font-bold text-sm text-gray-900">
                         {currency(order.Total_Amount)}
                       </td>
@@ -459,7 +543,8 @@ export default function Orders({
                           {order.Payment_Status}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-right flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+                      <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-end gap-2">
                         <button
                           onClick={() => openEditModal(order)}
                           disabled={order.Payment_Status === 'Paid'}
@@ -479,6 +564,7 @@ export default function Orders({
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -492,6 +578,31 @@ export default function Orders({
               </tbody>
             </table>
           </div>
+          {newestFirst.length > PAGE_SIZE && (
+            <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100 text-xs font-bold text-gray-600">
+              <span>
+                Page {safePage} of {totalPages}
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage(safePage - 1)}
+                  disabled={safePage <= 1}
+                  className="px-3 py-1.5 border border-gray-200 rounded-lg bg-white hover:bg-gray-100 transition disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage(safePage + 1)}
+                  disabled={safePage >= totalPages}
+                  className="px-3 py-1.5 border border-gray-200 rounded-lg bg-white hover:bg-gray-100 transition disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* RHS Detail View */}
@@ -588,7 +699,11 @@ export default function Orders({
               {selectedOrder.Discount && selectedOrder.Discount > 0 ? (
                 <div className="bg-green-50 border border-green-100 p-2.5 rounded-lg text-xs text-green-800 font-semibold flex justify-between">
                   <span>Applied loyalty discount:</span>
-                  <span>{selectedOrder.Discount}% OFF</span>
+                  <span>
+                    {selectedOrder.Discount_Type === 'amount'
+                      ? `${currency(selectedOrder.Discount)} OFF`
+                      : `${selectedOrder.Discount}% OFF`}
+                  </span>
                 </div>
               ) : null}
 
@@ -829,19 +944,48 @@ export default function Orders({
                 {/* DISCOUNT option complete order */}
                 <div className="bg-green-50 border border-green-100 p-3 rounded-lg flex flex-col gap-1.5 mt-2">
                   <label className="text-xs font-bold text-green-800 uppercase block">
-                    Loyalty/Bundle Discount (%)
+                    Loyalty/Bundle Discount ({discountType === 'percent' ? '%' : '₹'})
                   </label>
                   <div className="flex items-center gap-2">
+                    <div className="flex rounded overflow-hidden border border-green-200 text-xs font-black shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDiscountType('percent');
+                          setDiscountValue(Math.min(100, discountValue));
+                        }}
+                        className={`px-2.5 py-1 ${discountType === 'percent' ? 'bg-green-600 text-white' : 'bg-white text-green-700'}`}
+                      >
+                        %
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDiscountType('amount');
+                          setDiscountValue(Math.min(cartSubtotal, discountValue));
+                        }}
+                        className={`px-2.5 py-1 ${discountType === 'amount' ? 'bg-green-600 text-white' : 'bg-white text-green-700'}`}
+                      >
+                        ₹
+                      </button>
+                    </div>
                     <input
                       type="number"
                       min="0"
-                      max="100"
-                      value={discountPercent}
-                      onChange={(e) => setDiscountPercent(Math.min(100, Math.max(0, parseInt(e.target.value) || 0)))}
+                      max={discountType === 'percent' ? 100 : cartSubtotal}
+                      step={discountType === 'percent' ? 1 : 0.01}
+                      value={discountValue}
+                      onChange={(e) => {
+                        const raw = discountType === 'percent' ? parseInt(e.target.value) : parseFloat(e.target.value);
+                        const max = discountType === 'percent' ? 100 : cartSubtotal;
+                        setDiscountValue(Math.min(max, Math.max(0, raw || 0)));
+                      }}
                       className="w-24 border border-green-200 rounded p-1 px-2 font-black text-center text-sm focus:ring-1 focus:ring-green-400 bg-white"
                     />
                     <span className="text-xs text-green-700 font-semibold">
-                      Deduct {discountPercent}% from complete billing total
+                      {discountType === 'percent'
+                        ? `Deduct ${discountValue}% from complete billing total`
+                        : `Deduct ${currency(discountValue)} from complete billing total`}
                     </span>
                   </div>
                 </div>
@@ -1049,8 +1193,10 @@ export default function Orders({
               <div className="flex items-center gap-6">
                 <div className="flex flex-col text-xs text-gray-400 font-semibold">
                   <span>Gross: {currency(cartSubtotal)}</span>
-                  {discountPercent > 0 ? (
-                    <span className="text-red-500">Discount ({discountPercent}%): -{currency(discountAmount)}</span>
+                  {discountValue > 0 ? (
+                    <span className="text-red-500">
+                      Discount ({discountType === 'percent' ? `${discountValue}%` : 'Flat'}): -{currency(discountAmount)}
+                    </span>
                   ) : null}
                 </div>
                 <div className="flex flex-col border-l pl-6">

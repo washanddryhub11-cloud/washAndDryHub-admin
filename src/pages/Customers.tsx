@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Search, Plus, Edit2, Trash2, Phone, MapPin, ShoppingBag } from 'lucide-react';
 import { Customer, Order } from '../types';
+import Pagination from '../components/Pagination';
 
 interface CustomersProps {
   customers: Customer[];
@@ -24,6 +25,20 @@ export default function Customers({
   const getOrderCount = (customerId: string) => {
     return orders.filter((o) => o.Customer_ID === customerId).length;
   };
+
+  const PAGE_SIZE = 10;
+  const [page, setPage] = useState<number>(1);
+  useEffect(() => {
+    setPage(1);
+  }, [searchTerm]);
+  const filteredCustomers = customers.filter(
+    (c) =>
+      c.Name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      c.Phone.includes(searchTerm)
+  );
+  const totalPages = Math.max(1, Math.ceil(filteredCustomers.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedCustomers = filteredCustomers.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   return (
     <div className="flex flex-col gap-6 print:hidden animate-fade-in">
@@ -74,12 +89,7 @@ export default function Customers({
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 text-gray-700">
-              {customers
-                .filter(
-                  (c) =>
-                    c.Name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                    c.Phone.includes(searchTerm)
-                )
+              {pagedCustomers
                 .map((cust) => {
                   const orderCount = getOrderCount(cust.Customer_ID);
                   return (
@@ -137,6 +147,7 @@ export default function Customers({
             </tbody>
           </table>
         </div>
+        <Pagination page={safePage} totalPages={totalPages} onPageChange={setPage} />
       </div>
     </div>
   );
