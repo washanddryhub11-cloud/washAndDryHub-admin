@@ -547,20 +547,20 @@ export default function Orders({
                         <div className="flex items-center justify-end gap-2">
                         <button
                           onClick={() => openEditModal(order)}
-                          disabled={order.Payment_Status === 'Paid'}
-                          title={
-                            order.Payment_Status === 'Paid'
-                              ? 'Paid orders cannot be edited'
-                              : 'Edit order details & items'
-                          }
-                          className="p-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 border border-transparent rounded transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-gray-500 disabled:hover:bg-transparent"
+                          title="Edit order details & items"
+                          className="p-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 border border-transparent rounded transition"
                         >
                           <Edit2 className="h-3.5 w-3.5" />
                         </button>
                         <button
                           onClick={() => handleDeleteOrder(order.Order_ID)}
-                          title="Delete order"
-                          className="p-1.5 text-gray-500 hover:text-red-600 hover:bg-red-50 border border-transparent rounded transition"
+                          disabled={order.Payment_Status === 'Paid'}
+                          title={
+                            order.Payment_Status === 'Paid'
+                              ? 'Paid orders cannot be deleted'
+                              : 'Delete order'
+                          }
+                          className="p-1.5 text-gray-500 hover:text-red-600 hover:bg-red-50 border border-transparent rounded transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-gray-500 disabled:hover:bg-transparent"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
